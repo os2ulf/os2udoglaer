@@ -165,6 +165,10 @@
             "wikimedia/composer-merge-plugin": true
         }
     },
+    "scripts": {
+        "post-install-cmd": ["rm -f webroot/core/install.php"],
+        "post-update-cmd": ["rm -f webroot/core/install.php"]
+    },
     "extra": {
         "drupal-scaffold": {
             "allowed-packages": [
