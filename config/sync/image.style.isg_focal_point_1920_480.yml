@@ -1,0 +1,18 @@
+uuid: 619701d3-b1ee-4d09-bb61-44137bbe456b
+langcode: da
+status: true
+dependencies:
+  module:
+    - focal_point
+name: isg_focal_point_1920_480
+label: 'Focal point scale (1920x480)'
+effects:
+  7b2d3e3a-2760-4f6c-a9b3-888279fbe037:
+    uuid: 7b2d3e3a-2760-4f6c-a9b3-888279fbe037
+    id: focal_point_scale_and_crop
+    weight: 1
+    data:
+      width: 1920
+      height: 480
+      crop_type: focal_point
+pipeline: __default__

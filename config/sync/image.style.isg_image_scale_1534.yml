@@ -1,0 +1,16 @@
+uuid: 6bb775a5-1179-4b3b-a660-ae03502eeda0
+langcode: da
+status: true
+dependencies: {  }
+name: isg_image_scale_1534
+label: 'Image scale (1534)'
+effects:
+  93f01e6f-2f7e-4b7e-9491-554c6e5673ee:
+    uuid: 93f01e6f-2f7e-4b7e-9491-554c6e5673ee
+    id: image_scale
+    weight: 1
+    data:
+      width: 1534
+      height: 1080
+      upscale: false
+pipeline: __default__

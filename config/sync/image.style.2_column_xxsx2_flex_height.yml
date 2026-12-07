@@ -13,6 +13,6 @@ effects:
     weight: 1
     data:
       width: 760
-      height: null
+      height: 1080
       upscale: true
 pipeline: __default__

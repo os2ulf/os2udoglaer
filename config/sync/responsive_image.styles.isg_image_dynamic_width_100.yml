@@ -4,10 +4,10 @@ status: true
 dependencies:
   config:
     - image.style.isg_image_scale_1151
-    - image.style.isg_image_scale_1552
+    - image.style.isg_image_scale_776
     - image.style.isg_image_scale_1584
-    - image.style.isg_image_scale_2204
-    - image.style.isg_image_scale_2972
+    - image.style.isg_image_scale_1102
+    - image.style.isg_image_scale_1486
     - image.style.isg_image_scale_388
     - image.style.isg_image_scale_551
     - image.style.isg_image_scale_743
@@ -44,7 +44,7 @@ image_style_mappings:
     multiplier: 1x
   -
     image_mapping_type: image_style
-    image_mapping: isg_image_scale_2972
+    image_mapping: isg_image_scale_1486
     breakpoint_id: os2udoglaer.xs
     multiplier: 2x
   -
@@ -54,7 +54,7 @@ image_style_mappings:
     multiplier: 1x
   -
     image_mapping_type: image_style
-    image_mapping: isg_image_scale_2204
+    image_mapping: isg_image_scale_1102
     breakpoint_id: os2udoglaer.xxs
     multiplier: 2x
   -
@@ -64,7 +64,7 @@ image_style_mappings:
     multiplier: 1x
   -
     image_mapping_type: image_style
-    image_mapping: isg_image_scale_1552
+    image_mapping: isg_image_scale_776
     breakpoint_id: os2udoglaer.lighthouse
     multiplier: 2x
 breakpoint_group: os2udoglaer

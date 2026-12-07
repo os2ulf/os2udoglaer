@@ -1,0 +1,16 @@
+uuid: 96018ac7-e151-4baf-bfb7-d90cd81fed01
+langcode: da
+status: true
+dependencies: {  }
+name: isg_image_scale_824
+label: 'Image scale (824)'
+effects:
+  24d1bd10-e2a5-4cac-8614-6f5ee57ddfb3:
+    uuid: 24d1bd10-e2a5-4cac-8614-6f5ee57ddfb3
+    id: image_scale
+    weight: 1
+    data:
+      width: 824
+      height: 1080
+      upscale: false
+pipeline: __default__

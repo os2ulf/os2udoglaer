@@ -2,7 +2,6 @@
 
 namespace Drupal\os2uol_transform_plugins\Plugin\StyleGroup;
 
-use Drupal\image_style_generator\StyleGroupBase;
 use Drupal\image_style_generator\StyleViewModeInterface;
 
 /**
@@ -18,15 +17,16 @@ use Drupal\image_style_generator\StyleViewModeInterface;
  *  }
  * )
  */
-class Hero extends StyleGroupBase {
+class Hero extends BoundedStyleGroupBase {
 
   public function getCrop(string $breakpoint, int $width, int $multiplier, ?StyleViewModeInterface $view_mode = NULL): array {
-    $calculated_width = $width * $multiplier;
+    // The generator has already applied the pixel-density multiplier.
+    $calculated_width = $width;
 
-    return [
+    return $this->limitDimensions([
       'width' => $calculated_width,
       'height' => $calculated_width / 16 * 9
-    ];
+    ]);
   }
 
 }
