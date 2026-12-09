@@ -107,6 +107,14 @@ class DomainSettingsBlock extends TransformBlockBase {
     ];
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function getCacheContexts() {
+    // Domain settings and absolute file URLs depend on the request origin.
+    return Cache::mergeContexts(parent::getCacheContexts(), ['url.site']);
+  }
+
   public function getCacheTags() {
     return Cache::mergeTags(
       $this->configFactory->get('os2uol_settings.settings')->getCacheTags(),
