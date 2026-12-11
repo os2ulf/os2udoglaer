@@ -129,6 +129,28 @@ final class ImageResizeCommandTest extends TestCase {
     self::assertTrue(hash_file('sha256', "$this->path/landscape.png") === $before, 'Preview modified an original.');
   }
 
+  public function testOneInvocationContinuesPastFiftyRecords(): void {
+    // Start after the shared fixtures to isolate this scan from existing files.
+    $after = (int) $this->files['rollback']->id();
+    $small = imagecreatetruecolor(1, 1);
+    for ($i = 1; $i <= 51; $i++) {
+      $name = "batch-$i.png";
+      if ($i === 51) {
+        copy("$this->path/landscape.png", "$this->path/$name");
+      }
+      else {
+        imagepng($small, "$this->path/$name");
+      }
+      File::create(['uri' => "$this->directory/$name", 'filename' => $name, 'filemime' => 'image/png', 'status' => 1, 'uid' => 1])->save();
+    }
+
+    [$status, $message] = $this->runCommand(['after' => $after, 'limit' => 0]);
+    self::assertSame(0, $status);
+    self::assertStringContainsString('batch-51.png', $message);
+    self::assertStringContainsString('Inspected 51; would resize 1;', $message);
+    self::assertStringNotContainsString('--after', $message);
+  }
+
   public function testApplyUpdatesImageFieldsRevisionsFocalPointsAndFileSize(): void {
     [$status, $message] = $this->runCommand(['after' => (int) $this->files['landscape']->id() - 1, 'apply' => TRUE]);
     self::assertTrue($status === 0 && str_contains($message, 'resized 1'), 'Apply failed: ' . $message);

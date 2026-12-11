@@ -77,8 +77,10 @@ final class OriginalImageResizerTest extends TestCase {
     $this->resizer->assertMinimumDimensions($width, $height, ['field' => $minimum]);
   }
 
-  public function testCommandDefaultsMatchTheUploadBoundingBox(): void {
+  public function testCommandDefaultsScanAllImagesAtTheUploadBoundingBox(): void {
     $defaults = (new \ReflectionMethod(ImageResizeCommands::class, 'resize'))->getParameters()[0]->getDefaultValue();
+    self::assertSame(0, $defaults['after']);
+    self::assertSame(0, $defaults['limit']);
     self::assertSame(1920, $defaults['max-width']);
     self::assertSame(1920, $defaults['max-height']);
   }

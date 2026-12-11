@@ -10,7 +10,7 @@ use Drush\Attributes as CLI;
 use Drush\Commands\DrushCommands;
 
 /**
- * Resizes managed original images in bounded, restartable batches.
+ * Resizes managed original images in a single run, reading 50 records at a time.
  */
 final class ImageResizeCommands extends DrushCommands {
 
@@ -23,8 +23,8 @@ final class ImageResizeCommands extends DrushCommands {
   #[CLI\Option(name: 'max-height', description: 'Maximum height in pixels.')]
   #[CLI\Option(name: 'limit', description: 'Maximum file records to inspect (0 = all).')]
   #[CLI\Option(name: 'after', description: 'Only inspect file IDs greater than this ID.')]
-  #[CLI\Usage(name: 'drush os2uol:image-resize --limit=100', description: 'Preview the first 100 images.')]
-  #[CLI\Usage(name: 'drush os2uol:image-resize --apply --limit=100 --after=500', description: 'Resize a batch after file ID 500.')]
+  #[CLI\Usage(name: 'drush os2uol:image-resize --apply', description: 'Resize all qualifying images in one run.')]
+  #[CLI\Usage(name: 'drush os2uol:image-resize --limit=100', description: 'Preview the first 100 image records.')]
   public function resize(array $options = ['apply' => FALSE, 'max-width' => 1920, 'max-height' => 1920, 'limit' => 0, 'after' => 0]): int {
     foreach (['max-width', 'max-height', 'limit', 'after'] as $key) {
       if (filter_var($options[$key], FILTER_VALIDATE_INT) === FALSE || (int) $options[$key] < (in_array($key, ['limit', 'after'], TRUE) ? 0 : 1)) {
@@ -53,8 +53,12 @@ final class ImageResizeCommands extends DrushCommands {
           ->condition('status', 1)
           ->condition('filemime', ['image/jpeg', 'image/png', 'image/webp'], 'IN')
           ->condition('fid', $last, '>')->sort('fid')->range(0, $remaining)->execute();
+        if (!$ids) {
+          break;
+        }
+        $last = (int) end($ids);
         foreach ($storage->loadMultiple($ids) as $file) {
-          $last = (int) $file->id();
+          $fid = (int) $file->id();
           $count++;
           $uri = $file->getFileUri();
           $temporary = NULL;
@@ -73,7 +77,7 @@ final class ImageResizeCommands extends DrushCommands {
             }
             $resizer->assertMinimumDimensions($width, $height, $metadata->getMinimumDimensions($file));
             $before = filesize($path);
-            $this->io()->writeln("$last $uri: {$info['width']}x{$info['height']} -> {$width}x{$height}; original $before bytes");
+            $this->io()->writeln("$fid $uri: {$info['width']}x{$info['height']} -> {$width}x{$height}; original $before bytes");
             if (!$apply) {
               $changed++;
               continue;
@@ -99,7 +103,7 @@ final class ImageResizeCommands extends DrushCommands {
             }
             // A second name for the original inode keeps rollback possible
             // without allocating another image on the uploads mount.
-            $originalLink = dirname($path) . '/.os2uol-original-' . $last;
+            $originalLink = dirname($path) . '/.os2uol-original-' . $fid;
             if (!@link($path, $originalLink)) {
               throw new \RuntimeException("Cannot create rollback link at $originalLink. Original left in place.");
             }
@@ -147,7 +151,7 @@ final class ImageResizeCommands extends DrushCommands {
           }
           catch (\Throwable $e) {
             $errors++;
-            $this->logger()->warning("$last $uri: {$e->getMessage()}");
+            $this->logger()->warning("$fid $uri: {$e->getMessage()}");
           }
           finally {
             if ($temporary && is_file($temporary)) {
@@ -156,12 +160,15 @@ final class ImageResizeCommands extends DrushCommands {
           }
         }
         $storage->resetCache($ids);
-      } while ($ids);
+      } while (count($ids) === $remaining);
     }
     finally {
       $lock->release('os2uol_image.resize');
     }
-    $summary = "Inspected $count; " . ($apply ? 'resized' : 'would resize') . " $changed; skipped/errors $errors; saved $saved bytes. Last file ID: $last. Resume with --after=$last.";
+    $summary = "Inspected $count; " . ($apply ? 'resized' : 'would resize') . " $changed; skipped/errors $errors; saved $saved bytes.";
+    if ($options['limit'] && $count) {
+      $summary .= " Last file ID: $last.";
+    }
     if ($errors) {
       $this->io()->warning($summary);
     }

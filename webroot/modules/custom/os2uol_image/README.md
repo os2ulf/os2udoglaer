@@ -33,28 +33,19 @@ or cron. The command operates across the site's shared managed file table,
 including images attached through generic file fields, in public/private storage.
 It does not scan unmanaged disk files, remote storage or temporary file entities.
 
-Start with a preview locally:
+After deployment, complete an environment backup in the Upsun control panel
+that includes the database and uploaded files. Then run the cleanup once in
+the backend application's Upsun SSH shell.
 
 ```sh
-ddev drush os2uol:image-resize --limit=100
+/app/vendor/bin/drush os2uol:image-resize --apply
 ```
 
-Before running the command on production, complete an environment backup in the
-Upsun control panel that includes the database and uploaded files.
-Inside the backend application's Upsun SSH shell, run:
+The command reads up to 50 records at a time and advances automatically until it
+has inspected all matching records. It prints the totals at the end. For an
+optional local preview, run `ddev drush os2uol:image-resize --limit=100`.
 
-```sh
-# Read-only preview. --limit counts file records inspected.
-/app/vendor/bin/drush os2uol:image-resize --limit=100
-
-# Replace qualifying originals in a bounded batch.
-/app/vendor/bin/drush os2uol:image-resize --apply --limit=100
-
-# Continue using the last file ID printed by the previous batch.
-/app/vendor/bin/drush os2uol:image-resize --apply --limit=100 --after=1234
-```
-
-Omit `--limit` to inspect all matching records in one run. The command defaults to
+The command defaults to
 the same **1920 × 1920** bounding box as uploads. Use `--max-width` and
 `--max-height` to override those defaults for a particular run. A preview reports
 candidate dimensions and original bytes; exact savings are reported on apply.
