@@ -16,13 +16,12 @@ and the cleanup command reads the current `system.image.gd.jpeg_quality` value.
 These field settings apply to image fields, not images attached through generic
 document fields. Rich-text image uploads are disabled in the exported editors.
 
-In `config/sync`, the `*_flex_height` display styles scale to their configured width and let the
-source aspect ratio determine the height. Portrait derivatives can exceed 1080
-pixels in height. Other display styles fit within 1920 × 1080, with
-component-specific crop sizes such as 1920 × 1080 for 16:9 heroes.
-Generated dynamic styles disable upscaling. A targeted presave hook enforces the bounds
-for generated dynamic styles, whose upstream generator otherwise writes an
-unlimited height. The custom fixed-crop generators apply the same limits, and
+In `config/sync`, the `*_flex_height`, `wide` and `isg_image_scale_*` display
+styles use the source aspect ratio to determine height. For example, the
+1920-wide generated style serves a 1920 × 1440 source at its original dimensions.
+The `wide` and generated scale styles disable upscaling. A presave hook keeps
+generated scale styles width-only, caps their width at 1920 pixels and disables
+upscaling on regeneration. Fixed crops fit within 1920 × 1080, and the
 hero/image generators use the pixel-density multiplier once. Existing responsive
 image mappings have been updated to match their generated output sizes.
 

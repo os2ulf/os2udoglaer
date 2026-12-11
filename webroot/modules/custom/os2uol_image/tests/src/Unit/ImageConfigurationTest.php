@@ -21,14 +21,15 @@ final class ImageConfigurationTest extends TestCase {
         $data = $effect['data'];
         self::assertTrue(($data['width'] ?? 0) <= 1920 && ($data['height'] ?? 0) <= 1080, "Oversized style: $path");
         if ($effect['id'] === 'image_scale') {
-          if (str_ends_with($style['name'], '_flex_height')) {
-            self::assertNull($data['height'], "Flex-height style must scale by width: $path");
+          $isWideOrGeneratedScale = $style['name'] === 'wide' || str_starts_with($style['name'], 'isg_image_scale_');
+          if ($isWideOrGeneratedScale || str_ends_with($style['name'], '_flex_height')) {
+            self::assertNull($data['height'], "Expected width-only scaling: $path");
           }
           else {
             self::assertTrue(!empty($data['height']), "Unbounded scale: $path");
           }
-          if (str_starts_with($style['name'], 'isg_')) {
-            self::assertTrue(!$data['upscale'], "Generated style would upscale: $path");
+          if ($isWideOrGeneratedScale) {
+            self::assertFalse($data['upscale'], "Style would upscale: $path");
           }
         }
       }
@@ -94,9 +95,10 @@ final class ImageConfigurationTest extends TestCase {
 
     };
     os2uol_image_image_style_presave($style);
-    self::assertTrue($scale->getConfiguration()['data'] === ['width' => 1920, 'height' => 1080, 'upscale' => FALSE], 'Scale regeneration guard failed.');
+    $expected = ['width' => 1920, 'height' => NULL, 'upscale' => FALSE];
+    self::assertSame($expected, $scale->getConfiguration()['data']);
     self::assertTrue($crop->getConfiguration()['data']['width'] === 3840 && $crop->getConfiguration()['data']['height'] === 2160, 'Dynamic-style guard changed an unrelated effect.');
-    self::assertTrue($style->get('effects')['scale']['data']['height'] === 1080, 'Style limits were not copied to persisted configuration.');
+    self::assertSame($expected, $style->get('effects')['scale']['data']);
     $legacy_scale = new Drupal\image\Plugin\ImageEffect\ScaleImageEffect(['uuid' => 'legacy', 'data' => ['width' => 1000, 'height' => NULL, 'upscale' => TRUE]], 'image_scale', [], new \Psr\Log\NullLogger());
     $legacy_style = new ($style::class)([$legacy_scale], 'custom_style');
     os2uol_image_image_style_presave($legacy_style);

@@ -11,9 +11,7 @@ const IMAGE_STYLE_LIFETIME_DAYS = 30;
  * Implements hook_ENTITY_TYPE_presave() for image styles.
  */
 function os2uol_image_image_style_presave(\Drupal\image\ImageStyleInterface $style): void {
-  // Only the generated dynamic styles need a save-time guard: their generator
-  // always writes an unlimited height with upscaling. Fixed crops are bounded
-  // by the custom generators and legacy styles are controlled by configuration.
+  // The upstream generator enables upscaling for its width-only styles.
   if (!str_starts_with($style->id(), 'isg_image_scale_')) {
     return;
   }
@@ -23,10 +21,8 @@ function os2uol_image_image_style_presave(\Drupal\image\ImageStyleInterface $sty
     $configurations[$effect->getUuid()] = $configuration;
     $data = $configuration['data'];
     if ($effect->getPluginId() === 'image_scale') {
-      // Include a height bound for dynamic-height styles, and never upscale
-      // smaller originals. The generator otherwise sets height NULL/upscale TRUE.
       $data['width'] = min(1920, $data['width'] ?: 1920);
-      $data['height'] = min(1080, $data['height'] ?: 1080);
+      $data['height'] = NULL;
       $data['upscale'] = FALSE;
     }
     else {

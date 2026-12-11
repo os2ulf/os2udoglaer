@@ -5,7 +5,7 @@ namespace Drupal\os2uol_transform_plugins\Plugin\StyleGroup;
 use Drupal\image_style_generator\StyleGroupBase;
 
 /**
- * Keeps generated display image styles within 1920x1080 pixels.
+ * Caps generated widths at 1920 pixels and fixed crop heights at 1080.
  */
 abstract class BoundedStyleGroupBase extends StyleGroupBase {
 
