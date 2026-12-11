@@ -112,7 +112,7 @@ final class OriginalImageResizer {
         IMAGETYPE_WEBP => imagewebp($output, $destination),
       };
       $check = @getimagesize($destination);
-      if (!$saved || !$check || $check[0] !== $width || $check[1] !== $height || $check[2] !== $info['type']) {
+      if (!$saved || !$check || $check[0] !== $width || $check[1] !== $height || $check[2] !== $info['type'] || !$this->hasCompleteOutput($destination, $info['type'])) {
         throw new \RuntimeException('The resized image failed verification.');
       }
     }
@@ -120,6 +120,21 @@ final class OriginalImageResizer {
       imagedestroy($image);
       imagedestroy($output);
     }
+  }
+
+  /**
+   * Detects a short write even when GD produced a valid image header.
+   */
+  private function hasCompleteOutput(string $path, int $type): bool {
+    if ($type === IMAGETYPE_WEBP) {
+      // The RIFF header declares the file length excluding its first 8 bytes.
+      $length = file_get_contents($path, FALSE, NULL, 4, 4);
+      clearstatcache(TRUE, $path);
+      return $length !== FALSE && strlen($length) === 4 && filesize($path) === unpack('V', $length)[1] + 8;
+    }
+    // GD terminates a JPEG with EOI and a PNG with the complete IEND chunk.
+    $end = $type === IMAGETYPE_JPEG ? "\xff\xd9" : "\x00\x00\x00\x00IEND\xae\x42\x60\x82";
+    return file_get_contents($path, FALSE, NULL, -strlen($end)) === $end;
   }
 
 }

@@ -134,6 +134,7 @@ final class ImageResizeCommandTest extends TestCase {
     self::assertTrue($status === 0 && str_contains($message, 'resized 1'), 'Apply failed: ' . $message);
     $new = getimagesize("$this->path/landscape.png");
     self::assertTrue($new[0] === 1920 && $new[1] === 1280, 'Incorrect replacement image dimensions.');
+    self::assertSame([], glob("$this->path/.os2uol-*"), 'A completed resize must release its scratch files.');
     foreach (['node__field_image', 'node_revision__field_image'] as $table) {
       foreach ($this->database->select($table, 'i')->fields('i')->condition('field_image_target_id', $this->files['landscape']->id())->execute() as $row) {
         self::assertTrue((int) $row->field_image_width === 1920 && (int) $row->field_image_height === 1280, 'Image metadata was not updated in ' . $table);
@@ -162,7 +163,7 @@ final class ImageResizeCommandTest extends TestCase {
   public function testFailureRestoresOriginalBytesPermissionsAndMetadata(): void {
     // Simulate file-entity persistence failing after replacing the physical file
     // and updating image metadata. The real DB transaction must roll back and
-    // restore the image bytes and permissions from the recovery copy.
+    // restore the same original inode through its temporary hard link.
     $failing_storage = new class($this->fileStorage) extends FileStorage {
 
       public function __construct(private FileStorage $delegate) {}
@@ -191,15 +192,31 @@ final class ImageResizeCommandTest extends TestCase {
     $handlers = $this->handlersProperty->getValue($this->manager);
     $handlers['storage']['file'] = $failing_storage;
     $this->handlersProperty->setValue($this->manager, $handlers);
+    $inode = fileinode("$this->path/rollback.png");
     $before = hash_file('sha256', "$this->path/rollback.png");
     [$status] = $this->runCommand(['after' => (int) $this->files['rollback']->id() - 1, 'apply' => TRUE]);
     self::assertTrue($status === 1 && hash_file('sha256', "$this->path/rollback.png") === $before, 'Failed metadata update did not restore original bytes.');
     clearstatcache(TRUE, "$this->path/rollback.png");
+    self::assertSame($inode, fileinode("$this->path/rollback.png"), 'Rollback must restore the original inode.');
     self::assertTrue((fileperms("$this->path/rollback.png") & 0777) === 0644, 'Failed metadata update changed original file permissions.');
     $width = $this->database->select('node__field_image', 'i')->fields('i', ['field_image_width'])->condition('field_image_target_id', $this->files['rollback']->id())->execute()->fetchField();
     self::assertTrue((int) $width === 3000, 'Failed metadata update did not roll back image dimensions.');
     self::assertTrue(!glob("$this->path/.os2uol-*"), 'Temporary or recovery files were not cleaned up.');
     $this->handlersProperty->setValue($this->manager, $this->originalHandlers);
+  }
+
+  public function testExistingRollbackLinkIsPreserved(): void {
+    $id = (int) $this->files['landscape']->id();
+    $path = "$this->path/landscape.png";
+    $link = "$this->path/.os2uol-original-$id";
+    self::assertTrue(link($path, $link));
+    $before = hash_file('sha256', $path);
+    // An interrupted earlier run owns this link.
+    [$status] = $this->runCommand(['after' => $id - 1, 'apply' => TRUE]);
+    self::assertSame(1, $status);
+    self::assertSame($before, hash_file('sha256', $path));
+    self::assertSame(fileinode($path), fileinode($link));
+    self::assertSame([$link], glob("$this->path/.os2uol-*"));
   }
 
   public function testUploadValidatorChecksTheMinimumAfterResizing(): void {

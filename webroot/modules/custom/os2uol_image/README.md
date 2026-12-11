@@ -40,7 +40,8 @@ Start with a preview locally:
 ddev drush os2uol:image-resize --limit=100
 ```
 
-On production, take a restorable **database and uploaded-files backup** first.
+Before running the command on production, complete an environment backup in the
+Upsun control panel that includes the database and uploaded files.
 Inside the backend application's Upsun SSH shell, run:
 
 ```sh
@@ -85,13 +86,18 @@ The command:
   before retrying those JPEGs. JPEG processing requires GD and the PHP EXIF
   extension. Skips/errors are printed and produce exit status 1.
 
-A temporary output and recovery copy are kept beside each original while it is
-processed; allow enough free disk space for these two files. A failed database
-update rolls back metadata and restores the original. Recovery copies are removed
-after normal completion. A forcibly killed process can leave `.os2uol-resize-*`
-or `.os2uol-original-*` files; preserve and investigate these before removing them.
-Database transactions and filesystem renames cannot provide a single atomic
-commit across a process or host failure, which is why an external backup matters.
+Allow free space on the uploads mount for one encoded output at a time. The
+command writes it beside the original and verifies it before replacement. During
+the database update, a temporary hard link keeps the original bytes available
+for rollback without copying them. The command releases that link as soon as the
+update commits. If the mount refuses the link, the command skips the image and
+reports an error.
+
+A failed metadata update rolls back the transaction and restores the original at
+its URI. If the process is killed, inspect the affected file and its metadata
+before resuming. A leftover `.os2uol-resize-*` contains temporary output and
+`.os2uol-original-<file ID>` retains the original. Use the pre-run Upsun backup
+if the database and files need to be restored together.
 
 Replacements retain their URLs. Browser/CDN caches may continue serving an older
 copy until expiry or a separate purge. The existing cron cleanup of style files

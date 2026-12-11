@@ -57,8 +57,7 @@ final class ImageResizeCommands extends DrushCommands {
           $last = (int) $file->id();
           $count++;
           $uri = $file->getFileUri();
-          $temporary = $backup = NULL;
-          $replaced = FALSE;
+          $temporary = NULL;
           try {
             if (!preg_match('@^(public|private)://@', $uri)) {
               throw new \RuntimeException('Only local public/private files are supported.');
@@ -79,25 +78,34 @@ final class ImageResizeCommands extends DrushCommands {
               $changed++;
               continue;
             }
-            // Both temporary files live beside the original for atomic rename.
+            // Keep the output on the same filesystem for atomic replacement.
             $temporary = tempnam(dirname($path), '.os2uol-resize-');
-            $backup = tempnam(dirname($path), '.os2uol-original-');
-            if (!$temporary || !$backup) {
-              throw new \RuntimeException('Cannot create temporary files.');
+            if (!$temporary || dirname($temporary) !== dirname($path)) {
+              throw new \RuntimeException('Cannot create resized output beside the original.');
             }
             $resizer->resize($path, $temporary, $info, $width, $height, $quality);
             clearstatcache(TRUE, $temporary);
             $after = filesize($temporary);
+            if ($after === FALSE || $after === 0) {
+              throw new \RuntimeException('Cannot verify resized file size.');
+            }
             if ($after >= $before) {
               $this->io()->writeln('  Skipped: resizing did not reduce file size.');
               continue;
             }
-            $permissions = fileperms($path) & 0777;
-            if (!copy($path, $backup) || !chmod($backup, $permissions) || !chmod($temporary, $permissions)) {
-              throw new \RuntimeException('Cannot prepare replacement and recovery copy.');
+            $permissions = fileperms($path);
+            if ($permissions === FALSE || !chmod($temporary, $permissions & 0777)) {
+              throw new \RuntimeException('Cannot preserve file permissions.');
             }
-            $transaction = \Drupal::database()->startTransaction();
+            // A second name for the original inode keeps rollback possible
+            // without allocating another image on the uploads mount.
+            $originalLink = dirname($path) . '/.os2uol-original-' . $last;
+            if (!@link($path, $originalLink)) {
+              throw new \RuntimeException("Cannot create rollback link at $originalLink. Original left in place.");
+            }
+            $replaced = FALSE;
             try {
+              $transaction = \Drupal::database()->startTransaction();
               if (!rename($temporary, $path)) {
                 throw new \RuntimeException('Cannot replace original.');
               }
@@ -107,24 +115,34 @@ final class ImageResizeCommands extends DrushCommands {
               unset($transaction);
             }
             catch (\Throwable $e) {
-              if (isset($transaction)) {
-                $transaction->rollBack();
-                unset($transaction);
+              try {
+                if (isset($transaction)) {
+                  $transaction->rollBack();
+                  unset($transaction);
+                }
               }
-              if ($replaced && !rename($backup, $path)) {
-                // Preserve the recovery copy for manual intervention.
-                $recovery = $backup;
-                $backup = NULL;
-                throw new \RuntimeException("Restore failed; original retained at $recovery", 0, $e);
+              finally {
+                if ($replaced) {
+                  if (!rename($originalLink, $path)) {
+                    throw new \RuntimeException("Restore failed. Original retained at $originalLink.", 0, $e);
+                  }
+                }
+                else {
+                  unlink($originalLink);
+                }
               }
               throw $e;
             }
+            $released = unlink($originalLink);
             $changed++;
-            $saved += $before - $after;
             // Flush only this file's derivatives; Drupal rebuilds them on demand.
             foreach (\Drupal::entityTypeManager()->getStorage('image_style')->loadMultiple() as $style) {
               $style->flush($uri);
             }
+            if (!$released) {
+              throw new \RuntimeException("Resize committed, but the original still occupies space at $originalLink.");
+            }
+            $saved += $before - $after;
             $this->io()->writeln('  Saved ' . ($before - $after) . ' bytes.');
           }
           catch (\Throwable $e) {
@@ -132,10 +150,8 @@ final class ImageResizeCommands extends DrushCommands {
             $this->logger()->warning("$last $uri: {$e->getMessage()}");
           }
           finally {
-            foreach ([$temporary, $backup] as $scratch) {
-              if ($scratch && is_file($scratch)) {
-                unlink($scratch);
-              }
+            if ($temporary && is_file($temporary)) {
+              unlink($temporary);
             }
           }
         }
