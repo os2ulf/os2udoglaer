@@ -15,7 +15,7 @@ dependencies:
   theme:
     - os2udoglaer
 id: isg_video
-label: Video
+label: 'Video (1)'
 image_style_mappings:
   -
     image_mapping_type: image_style

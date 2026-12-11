@@ -12,5 +12,5 @@ effects:
     data:
       width: 1584
       height: null
-      upscale: true
+      upscale: false
 pipeline: __default__

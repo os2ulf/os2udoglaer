@@ -1,0 +1,18 @@
+uuid: 2cf9583d-1722-49eb-9e69-badd6f133ec1
+langcode: da
+status: true
+dependencies:
+  module:
+    - focal_point
+name: isg_focal_point_1150_647
+label: 'Focal point scale (1150x647)'
+effects:
+  575e8187-5cdd-4100-a9d3-92bd763f36ad:
+    uuid: 575e8187-5cdd-4100-a9d3-92bd763f36ad
+    id: focal_point_scale_and_crop
+    weight: 1
+    data:
+      width: 1150
+      height: 647
+      crop_type: focal_point
+pipeline: __default__

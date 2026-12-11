@@ -2,7 +2,6 @@
 
 namespace Drupal\os2uol_transform_plugins\Plugin\StyleGroup;
 
-use Drupal\image_style_generator\StyleGroupBase;
 use Drupal\image_style_generator\StyleViewModeInterface;
 
 /**
@@ -13,7 +12,7 @@ use Drupal\image_style_generator\StyleViewModeInterface;
  *  }
  * )
  */
-class PageHeader extends StyleGroupBase {
+class PageHeader extends BoundedStyleGroupBase {
 
   public function getCrop(string $breakpoint, int $width, int $multiplier, ?StyleViewModeInterface $view_mode = NULL): array {
     $calculated_width = 2244;
@@ -37,10 +36,10 @@ class PageHeader extends StyleGroupBase {
       $calculated_width = 1504;
     }
 
-    return [
+    return $this->limitDimensions([
       'width' => $calculated_width,
       'height' => $calculated_height
-    ];
+    ]);
   }
 
 }

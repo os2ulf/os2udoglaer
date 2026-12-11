@@ -12,7 +12,7 @@ effects:
     id: image_scale
     weight: 1
     data:
-      width: 3840
+      width: 1920
       height: null
       upscale: true
 pipeline: __default__

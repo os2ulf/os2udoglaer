@@ -5,7 +5,7 @@ dependencies:
   config:
     - image.style.isg_focal_point_1504_560
     - image.style.isg_focal_point_1534_640
-    - image.style.isg_focal_point_2244_560
+    - image.style.isg_focal_point_1920_480
     - image.style.isg_focal_point_412_250
     - image.style.isg_focal_point_480_250
     - image.style.isg_focal_point_767_320
@@ -20,7 +20,7 @@ label: 'Page Header'
 image_style_mappings:
   -
     image_mapping_type: image_style
-    image_mapping: isg_focal_point_2244_560
+    image_mapping: isg_focal_point_1920_480
     breakpoint_id: os2udoglaer.xl
     multiplier: 1x
   -
