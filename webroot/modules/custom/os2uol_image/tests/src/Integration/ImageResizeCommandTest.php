@@ -86,7 +86,7 @@ final class ImageResizeCommandTest extends TestCase {
     foreach (['landscape' => [3000, 2000], 'portrait' => [2000, 3000], 'rollback' => [3000, 2000]] as $name => [$width, $height]) {
       $image = imagecreatetruecolor($width, $height);
       imagefill($image, 0, 0, imagecolorallocate($image, 50, 100, 150));
-      imagepng($image, "$this->path/$name.png");
+      imagepng($image, "$this->path/$name.png", 1);
       imagedestroy($image);
       chmod("$this->path/$name.png", 0644);
       $file = File::create(['uri' => "$this->directory/$name.png", 'filename' => "$name.png", 'filemime' => 'image/png', 'status' => 1, 'uid' => 1]);
@@ -174,12 +174,23 @@ final class ImageResizeCommandTest extends TestCase {
     self::assertTrue($saved_file->getFileUri() === $this->files['landscape']->getFileUri(), 'Original URI changed.');
   }
 
-  public function testHistoricalMinimumProtectsTheOriginal(): void {
+  public function testHistoricalMinimumRaisesTheResizeTarget(): void {
     $minimums = (new ImageMetadataUpdater())->getMinimumDimensions($this->files['portrait']);
     self::assertSame('1920x1080', $minimums['block_content.hero.field_image_media'] ?? NULL);
-    $before = hash_file('sha256', "$this->path/portrait.png");
-    [$status] = $this->runCommand(['after' => (int) $this->files['portrait']->id() - 1, 'apply' => TRUE]);
-    self::assertTrue($status === 1 && hash_file('sha256', "$this->path/portrait.png") === $before, 'An original was reduced below its historical field minimum.');
+    $options = ['after' => (int) $this->files['portrait']->id() - 1];
+    [$status, $preview] = $this->runCommand($options);
+    self::assertSame(0, $status);
+    self::assertStringContainsString('2000x3000 -> 1920x2880', $preview);
+    [$status, $report] = $this->runCommand($options + ['apply' => TRUE]);
+    self::assertSame(0, $status);
+    self::assertStringContainsString('resized 1;', $report);
+    $path = "$this->path/portrait.png";
+    self::assertSame([1920, 2880], array_slice(getimagesize($path), 0, 2));
+    $hash = hash_file('sha256', $path);
+    [$status, $report] = $this->runCommand($options + ['apply' => TRUE]);
+    self::assertSame(0, $status);
+    self::assertStringContainsString('resized 0; kept for field minimums 1;', $report);
+    self::assertSame($hash, hash_file('sha256', $path));
   }
 
   public function testFailureRestoresOriginalBytesPermissionsAndMetadata(): void {
@@ -242,14 +253,13 @@ final class ImageResizeCommandTest extends TestCase {
   }
 
   public function testUploadValidatorChecksTheMinimumAfterResizing(): void {
-    // Exercise Drupal's actual upload validator with the new maximum and restored
-    // minimum; landscape is accepted, portrait is rejected after proportional resize.
-    foreach (['accepted' => [3000, 2000], 'rejected' => [2000, 3000]] as $name => [$width, $height]) {
+    // A hero field requires the full bounding box after proportional resizing.
+    foreach (['accepted' => [3200, 1800], 'landscape' => [3000, 2000], 'portrait' => [2000, 3000]] as $name => [$width, $height]) {
       $image = imagecreatetruecolor($width, $height);
       imagepng($image, "$this->path/upload-$name.png");
       imagedestroy($image);
       $file = File::create(['uri' => "$this->directory/upload-$name.png", 'filename' => "upload-$name.png", 'filemime' => 'image/png']);
-      $violations = Drupal::service('file.validator')->validate($file, ['FileImageDimensions' => ['maxDimensions' => '1920x1920', 'minDimensions' => '1920x1080']]);
+      $violations = Drupal::service('file.validator')->validate($file, ['FileImageDimensions' => ['maxDimensions' => '1920x1080', 'minDimensions' => '1920x1080']]);
       self::assertTrue(count($violations) === ($name === 'accepted' ? 0 : 1), 'Unexpected upload validation result for ' . $name);
     }
   }
