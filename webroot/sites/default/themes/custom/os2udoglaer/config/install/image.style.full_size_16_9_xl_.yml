@@ -11,6 +11,6 @@ effects:
     id: focal_point_scale_and_crop
     weight: 1
     data:
-      width: 1920
-      height: 1080
+      width: 3840
+      height: 2160
       crop_type: focal_point

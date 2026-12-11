@@ -9,7 +9,7 @@ effects:
     id: image_scale
     weight: 1
     data:
-      width: 1920
-      height: 1080
+      width: 3840
+      height: null
       upscale: true
 

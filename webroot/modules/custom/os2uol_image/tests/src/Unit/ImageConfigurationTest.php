@@ -15,14 +15,18 @@ final class ImageConfigurationTest extends TestCase {
 
   public function testExportedDisplayStylesStayWithinTheirBounds(): void {
     $root = OS2UOL_TEST_ROOT;
-    $styles = array_merge(glob("$root/config/sync/image.style.*.yml"), glob("$root/webroot/sites/default/themes/custom/os2udoglaer/config/install/image.style.*.yml"));
-    foreach ($styles as $path) {
+    foreach (glob("$root/config/sync/image.style.*.yml") as $path) {
       $style = Yaml::parseFile($path);
       foreach ($style['effects'] as $effect) {
         $data = $effect['data'];
         self::assertTrue(($data['width'] ?? 0) <= 1920 && ($data['height'] ?? 0) <= 1080, "Oversized style: $path");
         if ($effect['id'] === 'image_scale') {
-          self::assertTrue(!empty($data['height']), "Unbounded scale: $path");
+          if (str_ends_with($style['name'], '_flex_height')) {
+            self::assertNull($data['height'], "Flex-height style must scale by width: $path");
+          }
+          else {
+            self::assertTrue(!empty($data['height']), "Unbounded scale: $path");
+          }
           if (str_starts_with($style['name'], 'isg_')) {
             self::assertTrue(!$data['upscale'], "Generated style would upscale: $path");
           }

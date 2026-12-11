@@ -16,11 +16,11 @@ and the cleanup command reads the current `system.image.gd.jpeg_quality` value.
 These field settings apply to image fields, not images attached through generic
 document fields. Rich-text image uploads are disabled in the exported editors.
 
-Display image styles and theme installation defaults remain bounded by 1920 × 1080,
-with component-specific crop sizes such as 1920 × 1080 for 16:9 heroes.
-Fixed crops keep their aspect ratio. Dynamic-height styles also have a height
-bound. Generated dynamic styles do not upscale; existing manual styles retain
-their configured upscaling behaviour. A targeted presave hook enforces the bounds
+In `config/sync`, the `*_flex_height` display styles scale to their configured width and let the
+source aspect ratio determine the height. Portrait derivatives can exceed 1080
+pixels in height. Other display styles fit within 1920 × 1080, with
+component-specific crop sizes such as 1920 × 1080 for 16:9 heroes.
+Generated dynamic styles disable upscaling. A targeted presave hook enforces the bounds
 for generated dynamic styles, whose upstream generator otherwise writes an
 unlimited height. The custom fixed-crop generators apply the same limits, and
 hero/image generators use the pixel-density multiplier once. Existing responsive

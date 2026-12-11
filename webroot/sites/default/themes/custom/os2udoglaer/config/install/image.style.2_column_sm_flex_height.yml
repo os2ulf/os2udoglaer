@@ -10,6 +10,6 @@ effects:
     weight: 1
     data:
       width: 891
-      height: 1080
+      height: null
       upscale: true
 
