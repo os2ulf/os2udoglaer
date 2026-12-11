@@ -95,7 +95,7 @@ final class ImageConfigurationTest extends TestCase {
         self::assertTrue(!empty($field['settings']['max_resolution']) && !empty($field['settings']['max_filesize']), "Unbounded image upload: $path");
         $expected_filesize = in_array($field['id'], ['user.user.field_image', 'user.user.field_logo'], TRUE) ? '8 MB' : '10 MB';
         self::assertSame($expected_filesize, $field['settings']['max_filesize'], "Unexpected image upload size limit: $path");
-        $expected_resolution = $field['id'] === 'node.course_educators.field_image' ? '1584x700' : '1920x1920';
+        $expected_resolution = $field['id'] === 'node.course_educators.field_image' ? '1584x700' : '1920x1080';
         self::assertTrue($field['settings']['max_resolution'] === $expected_resolution, "Unexpected upload dimensions: $path");
       }
     }
