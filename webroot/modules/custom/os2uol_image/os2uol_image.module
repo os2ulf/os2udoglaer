@@ -8,36 +8,6 @@
 const IMAGE_STYLE_LIFETIME_DAYS = 30;
 
 /**
- * Implements hook_ENTITY_TYPE_presave() for image styles.
- */
-function os2uol_image_image_style_presave(\Drupal\image\ImageStyleInterface $style): void {
-  // The upstream generator enables upscaling for its width-only styles.
-  if (!str_starts_with($style->id(), 'isg_image_scale_')) {
-    return;
-  }
-  $configurations = [];
-  foreach ($style->getEffects() as $effect) {
-    $configuration = $effect->getConfiguration();
-    $configurations[$effect->getUuid()] = $configuration;
-    $data = $configuration['data'];
-    if ($effect->getPluginId() === 'image_scale') {
-      $data['width'] = min(1920, $data['width'] ?: 1920);
-      $data['height'] = NULL;
-      $data['upscale'] = FALSE;
-    }
-    else {
-      continue;
-    }
-    $configuration['data'] = $data;
-    $effect->setConfiguration($configuration);
-    $configurations[$effect->getUuid()] = $effect->getConfiguration();
-  }
-  // Entity presave has already copied the plugin collection to this property
-  // before invoking hooks. Synchronise it again so the limits are persisted.
-  $style->set('effects', $configurations);
-}
-
-/**
  * Implements hook_cron().
  */
 function os2uol_image_cron(): void {

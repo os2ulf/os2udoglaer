@@ -12,7 +12,6 @@ $loader = require OS2UOL_TEST_ROOT . '/vendor/autoload.php';
 foreach ([
   'Core' => '/webroot/core/lib/Drupal/Core',
   'Component' => '/webroot/core/lib/Drupal/Component',
-  'image' => '/webroot/core/modules/image/src',
   'image_style_generator' => '/webroot/modules/contrib/image_style_generator/src',
   'os2uol_image' => '/webroot/modules/custom/os2uol_image/src',
   'os2uol_transform_plugins' => '/webroot/modules/custom/os2uol_transform_plugins/src',

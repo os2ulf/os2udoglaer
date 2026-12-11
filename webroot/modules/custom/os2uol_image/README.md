@@ -19,9 +19,11 @@ document fields. Rich-text image uploads are disabled in the exported editors.
 In `config/sync`, the `*_flex_height`, `wide` and `isg_image_scale_*` display
 styles use the source aspect ratio to determine height. For example, the
 1920-wide generated style serves a 1920 × 1440 source at its original dimensions.
-The `wide` and generated scale styles disable upscaling. A presave hook keeps
-generated scale styles width-only, caps their width at 1920 pixels and disables
-upscaling on regeneration. Fixed crops fit within 1920 × 1080, and the
+The exported `wide` and generated scale styles disable upscaling. The generator
+enables upscaling when it creates a new scale style. Set `upscale: false` on
+new `isg_image_scale_*` styles before committing the export. The configuration
+test checks this setting, the 1920-pixel width limit and the null height.
+Fixed crops fit within 1920 × 1080, and the
 hero/image generators use the pixel-density multiplier once. Existing responsive
 image mappings have been updated to match their generated output sizes.
 

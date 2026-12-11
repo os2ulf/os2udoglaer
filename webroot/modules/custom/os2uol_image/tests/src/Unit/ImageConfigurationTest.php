@@ -70,41 +70,6 @@ final class ImageConfigurationTest extends TestCase {
     self::assertTrue($hero->getCrop('xs', 1534, 2)['width'] === 1534, 'Pixel-density multiplier applied twice.');
   }
 
-  public function testRegenerationGuardOnlyChangesGeneratedDynamicStyles(): void {
-    $root = OS2UOL_TEST_ROOT;
-    // Exercise the regeneration guard with real Drupal image-effect plugins.
-    require_once OS2UOL_TEST_ROOT . '/webroot/modules/custom/os2uol_image' . '/os2uol_image.module';
-    $scale = new Drupal\image\Plugin\ImageEffect\ScaleImageEffect(['uuid' => 'scale', 'data' => ['width' => 3840, 'height' => NULL, 'upscale' => TRUE]], 'image_scale', [], new \Psr\Log\NullLogger());
-    $crop = new Drupal\image\Plugin\ImageEffect\ResizeImageEffect(['uuid' => 'crop', 'data' => ['width' => 3840, 'height' => 2160]], 'focal_point_scale_and_crop', [], new \Psr\Log\NullLogger());
-    $style = new class([$scale, $crop]) extends Drupal\image\Entity\ImageStyle {
-
-      public function __construct(private array $testEffects, private string $testId = 'isg_image_scale_3840') {}
-
-      public function id() {
-        return $this->testId;
-      }
-
-      public function getEffects() {
-        return $this->testEffects;
-      }
-
-      public function set($property_name, $value) {
-        $this->{$property_name} = $value;
-        return $this;
-      }
-
-    };
-    os2uol_image_image_style_presave($style);
-    $expected = ['width' => 1920, 'height' => NULL, 'upscale' => FALSE];
-    self::assertSame($expected, $scale->getConfiguration()['data']);
-    self::assertTrue($crop->getConfiguration()['data']['width'] === 3840 && $crop->getConfiguration()['data']['height'] === 2160, 'Dynamic-style guard changed an unrelated effect.');
-    self::assertSame($expected, $style->get('effects')['scale']['data']);
-    $legacy_scale = new Drupal\image\Plugin\ImageEffect\ScaleImageEffect(['uuid' => 'legacy', 'data' => ['width' => 1000, 'height' => NULL, 'upscale' => TRUE]], 'image_scale', [], new \Psr\Log\NullLogger());
-    $legacy_style = new ($style::class)([$legacy_scale], 'custom_style');
-    os2uol_image_image_style_presave($legacy_style);
-    self::assertTrue($legacy_scale->getConfiguration()['data']['height'] === NULL && $legacy_scale->getConfiguration()['data']['upscale'], 'Generated-style guard modified a manual style.');
-  }
-
   public function testUploadLimitsRetainTheirOriginalMinimums(): void {
     $root = OS2UOL_TEST_ROOT;
     $expected_minimums = [
