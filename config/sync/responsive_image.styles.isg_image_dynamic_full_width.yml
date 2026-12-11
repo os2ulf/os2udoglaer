@@ -3,14 +3,14 @@ langcode: da
 status: true
 dependencies:
   config:
-    - image.style.isg_image_scale_1199
-    - image.style.isg_image_scale_824
-    - image.style.isg_image_scale_1920
     - image.style.isg_image_scale_1150
+    - image.style.isg_image_scale_1199
     - image.style.isg_image_scale_1534
+    - image.style.isg_image_scale_1920
     - image.style.isg_image_scale_412
     - image.style.isg_image_scale_575
     - image.style.isg_image_scale_767
+    - image.style.isg_image_scale_824
     - image.style.isg_image_scale_991
   theme:
     - os2udoglaer

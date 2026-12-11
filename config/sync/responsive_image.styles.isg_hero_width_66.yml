@@ -4,18 +4,18 @@ status: true
 dependencies:
   config:
     - image.style.isg_focal_point_1040_585
-    - image.style.isg_focal_point_776_437
     - image.style.isg_focal_point_1102_620
     - image.style.isg_focal_point_1486_836
     - image.style.isg_focal_point_388_219
     - image.style.isg_focal_point_551_310
     - image.style.isg_focal_point_743_418
     - image.style.isg_focal_point_751_423
+    - image.style.isg_focal_point_776_437
     - image.style.isg_focal_point_967_544
   theme:
     - os2udoglaer
 id: isg_hero_width_66
-label: 'Hero - Width 66%'
+label: 'Hero (1/2/3) - Width 66%'
 image_style_mappings:
   -
     image_mapping_type: image_style

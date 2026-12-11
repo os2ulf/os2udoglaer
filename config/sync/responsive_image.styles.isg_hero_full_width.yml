@@ -3,19 +3,19 @@ langcode: da
 status: true
 dependencies:
   config:
-    - image.style.isg_focal_point_1199_675
-    - image.style.isg_focal_point_824_464
-    - image.style.isg_focal_point_1920_1080
     - image.style.isg_focal_point_1150_647
+    - image.style.isg_focal_point_1199_675
     - image.style.isg_focal_point_1534_863
+    - image.style.isg_focal_point_1920_1080
     - image.style.isg_focal_point_412_232
     - image.style.isg_focal_point_575_324
     - image.style.isg_focal_point_767_432
+    - image.style.isg_focal_point_824_464
     - image.style.isg_focal_point_991_558
   theme:
     - os2udoglaer
 id: isg_hero_full_width
-label: 'Hero - Fuld bredde'
+label: 'Hero (1/2/3) - Fuld bredde'
 image_style_mappings:
   -
     image_mapping_type: image_style

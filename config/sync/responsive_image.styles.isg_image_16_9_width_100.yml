@@ -3,14 +3,14 @@ langcode: da
 status: true
 dependencies:
   config:
-    - image.style.isg_focal_point_1151_648
-    - image.style.isg_focal_point_776_437
-    - image.style.isg_focal_point_1584_891
     - image.style.isg_focal_point_1102_620
+    - image.style.isg_focal_point_1151_648
     - image.style.isg_focal_point_1486_836
+    - image.style.isg_focal_point_1584_891
     - image.style.isg_focal_point_388_219
     - image.style.isg_focal_point_551_310
     - image.style.isg_focal_point_743_418
+    - image.style.isg_focal_point_776_437
     - image.style.isg_focal_point_967_544
   theme:
     - os2udoglaer
