@@ -16,7 +16,7 @@ dependencies:
   theme:
     - os2udoglaer
 id: isg_appetizer
-label: Appetizer
+label: 'Appetizer (1)'
 image_style_mappings:
   -
     image_mapping_type: image_style

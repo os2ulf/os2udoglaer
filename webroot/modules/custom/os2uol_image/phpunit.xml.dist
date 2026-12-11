@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/12.0/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         defaultTestSuite="unit"
+         colors="true"
+         cacheResult="false"
+         failOnWarning="true"
+         failOnRisky="true">
+  <php>
+    <ini name="memory_limit" value="512M"/>
+  </php>
+  <testsuites>
+    <testsuite name="unit">
+      <directory>tests/src/Unit</directory>
+    </testsuite>
+    <testsuite name="integration">
+      <directory>tests/src/Integration</directory>
+    </testsuite>
+  </testsuites>
+</phpunit>

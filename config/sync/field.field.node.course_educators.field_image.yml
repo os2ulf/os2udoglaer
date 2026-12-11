@@ -22,7 +22,7 @@ settings:
   handler_settings: {  }
   file_directory: kursus
   file_extensions: 'png gif jpg jpeg webp'
-  max_filesize: ''
+  max_filesize: '10 MB'
   max_resolution: 1584x700
   min_resolution: ''
   alt_field: true

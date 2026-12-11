@@ -3,14 +3,14 @@ langcode: da
 status: true
 dependencies:
   config:
-    - image.style.isg_focal_point_1552_873
-    - image.style.isg_focal_point_2204_1240
-    - image.style.isg_focal_point_2972_1672
+    - image.style.isg_focal_point_1102_620
+    - image.style.isg_focal_point_1486_836
     - image.style.isg_focal_point_352_198
     - image.style.isg_focal_point_388_219
     - image.style.isg_focal_point_496_279
     - image.style.isg_focal_point_551_310
     - image.style.isg_focal_point_743_418
+    - image.style.isg_focal_point_776_437
     - image.style.isg_focal_point_967_544
   theme:
     - os2udoglaer
@@ -44,7 +44,7 @@ image_style_mappings:
     multiplier: 1x
   -
     image_mapping_type: image_style
-    image_mapping: isg_focal_point_2972_1672
+    image_mapping: isg_focal_point_1486_836
     breakpoint_id: os2udoglaer.xs
     multiplier: 2x
   -
@@ -54,7 +54,7 @@ image_style_mappings:
     multiplier: 1x
   -
     image_mapping_type: image_style
-    image_mapping: isg_focal_point_2204_1240
+    image_mapping: isg_focal_point_1102_620
     breakpoint_id: os2udoglaer.xxs
     multiplier: 2x
   -
@@ -64,7 +64,7 @@ image_style_mappings:
     multiplier: 1x
   -
     image_mapping_type: image_style
-    image_mapping: isg_focal_point_1552_873
+    image_mapping: isg_focal_point_776_437
     breakpoint_id: os2udoglaer.lighthouse
     multiplier: 2x
 breakpoint_group: os2udoglaer

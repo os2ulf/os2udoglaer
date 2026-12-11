@@ -15,6 +15,6 @@ effects:
     weight: 1
     data:
       width: 1920
-      height: 500
+      height: 1080
       crop_type: focal_point
 pipeline: __default__
