@@ -177,6 +177,7 @@ function os2uol_application_forms_views_pre_render(ViewExecutable $view) {
     $temp_view->setDisplay($view->current_display); // Match the current display.
     $temp_view->setItemsPerPage(0); // Disable pagination.
     $temp_view->execute(); // Execute and fetch all results.
+    $granted_amount_field = $temp_view->field['field_rfc_granted_amount'] ?? NULL;
 
     // Process results.
     foreach ($temp_view->result as $row) {
@@ -195,9 +196,9 @@ function os2uol_application_forms_views_pre_render(ViewExecutable $view) {
           break;
         case 'free_course_request':
         case 'theater_refund':
-          // Sum up field_rfc_requested_amount, field_rfc_granted_amount, and field_rfc_spent_amount for other types.
           $requested_amount += $entity->get('field_rfc_requested_amount')->value ?? 0;
-          $granted_amount += $entity->get('field_rfc_granted_amount')->value ?? 0;
+          // Use the same revision as the granted amount column for this display.
+          $granted_amount += (float) $granted_amount_field?->getValue($row);
           $spent_amount += $entity->get('field_rfc_spent_amount')->value ?? 0;
           break;
       }
@@ -766,6 +767,19 @@ function os2uol_application_forms_mail_alter(&$message) {
  * Implements hook_views_data_alter().
  */
 function os2uol_application_forms_views_data_alter(array &$data) {
+  $data['node_field_data']['latest_application_revision'] = [
+    'title' => t('Latest application revision'),
+    'help' => t('Read fields from the most recently saved application revision.'),
+    'relationship' => [
+      'id' => 'os2uol_latest_application_revision',
+      'base' => 'node_field_revision',
+      'base field' => 'vid',
+      'extra' => [
+        ['field' => 'langcode', 'left_field' => 'langcode'],
+      ],
+    ],
+  ];
+
   $data['paragraph__field_allocated_budget_year']['budget_year'] = [
     'title' => t('Budget for year'),
     'group' => t('Paragraph'),

@@ -38,6 +38,7 @@ dependencies:
     - file
     - node
     - options
+    - os2uol_application_forms
     - os2uol_moderation
     - rest
     - serialization
@@ -1054,9 +1055,9 @@ display:
           hide_alter_empty: false
         field_rfc_granted_amount:
           id: field_rfc_granted_amount
-          table: node__field_rfc_granted_amount
-          field: field_rfc_granted_amount
-          relationship: none
+          table: node_revision__field_rfc_granted_amount
+          field: field_rfc_granted_amount__revision_id
+          relationship: latest_application_revision
           group_type: group
           admin_label: ''
           plugin_id: field
@@ -2253,6 +2254,15 @@ display:
           replica: false
           query_tags: {  }
       relationships:
+        latest_application_revision:
+          id: latest_application_revision
+          table: node_field_data
+          field: latest_application_revision
+          relationship: none
+          group_type: group
+          admin_label: 'Latest application revision'
+          plugin_id: os2uol_latest_application_revision
+          required: false
         field_rfc_school:
           id: field_rfc_school
           table: node__field_rfc_school
