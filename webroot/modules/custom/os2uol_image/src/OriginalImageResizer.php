@@ -4,22 +4,26 @@ declare(strict_types=1);
 
 namespace Drupal\os2uol_image;
 
+use Symfony\Component\Process\Process;
+
 /**
- * Creates smaller static raster images without overwriting their source.
+ * Creates smaller raster images without overwriting their source.
  */
 final class OriginalImageResizer {
+
+  public const TARGET_BYTES = 10 * 1024 * 1024;
 
   /**
    * Reads dimensions without decoding pixels; rejects unsafe image formats.
    */
   public function inspect(string $path): array {
     $info = @getimagesize($path);
-    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], TRUE)) {
-      throw new \RuntimeException('Only static JPEG, PNG and WebP images are supported.');
+    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF], TRUE)) {
+      throw new \RuntimeException('Only JPEG, PNG, WebP and GIF images are supported.');
     }
     // GD would discard animation. Detect animation chunks without loading the
-    // entire compressed file into memory. GIFs are deliberately unsupported.
-    if ($info[2] !== IMAGETYPE_JPEG) {
+    // entire compressed file into memory. GIFs use an animation-aware encoder.
+    if (in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_WEBP], TRUE)) {
       $handle = fopen($path, 'rb');
       try {
         $png = $info[2] === IMAGETYPE_PNG;
@@ -43,28 +47,34 @@ final class OriginalImageResizer {
         fclose($handle);
       }
     }
-    // Removing EXIF from an oriented JPEG changes its displayed orientation.
-    // Leave these files for manual review rather than silently rotating them.
+    $orientation = 1;
     if ($info[2] === IMAGETYPE_JPEG) {
       if (!function_exists('exif_read_data')) {
         throw new \RuntimeException('The EXIF extension is required to safely process JPEGs.');
       }
       $exif = @exif_read_data($path);
-      if (($exif['Orientation'] ?? 1) != 1) {
-        throw new \RuntimeException('JPEG has EXIF orientation; normalise its orientation before resizing.');
+      $orientation = (int) ($exif['Orientation'] ?? 1);
+      if ($orientation < 1 || $orientation > 8) {
+        throw new \RuntimeException('Invalid JPEG EXIF orientation.');
       }
     }
-    return ['width' => $info[0], 'height' => $info[1], 'type' => $info[2]];
+    return ['width' => $info[0], 'height' => $info[1], 'type' => $info[2], 'orientation' => $orientation];
   }
 
   /**
    * Fits the preferred box, scaling up the target to meet every field minimum.
    */
-  public function dimensions(int $width, int $height, int $maxWidth, int $maxHeight, array $minimums = []): array {
+  public function dimensions(int $width, int $height, int $maxWidth, int $maxHeight, array $minimums = [], int $bytes = 0): array {
     if (min($width, $height, $maxWidth, $maxHeight) < 1) {
       throw new \InvalidArgumentException('Image dimensions must be positive.');
     }
     $ratio = min($maxWidth / $width, $maxHeight / $height);
+    if ($bytes > self::TARGET_BYTES) {
+      // Estimate the pixel-area reduction needed at the existing quality.
+      $longest = max($width, $height);
+      // Reduce the longest edge by at least 2% on each encoding attempt.
+      $ratio = min($ratio, sqrt(self::TARGET_BYTES / $bytes), floor(0.98 * $longest) / $longest);
+    }
     foreach ($minimums as $minimum) {
       [$min_width, $min_height] = array_map('intval', explode('x', $minimum));
       $ratio = max($ratio, $min_width / $width, $min_height / $height);
@@ -78,6 +88,16 @@ final class OriginalImageResizer {
    * Writes to a separate file using the site's unchanged JPEG quality setting.
    */
   public function resize(string $source, string $destination, array $info, int $width, int $height, int $jpegQuality): void {
+    if ($info['type'] === IMAGETYPE_GIF) {
+      // Preserve timing and keep empty frames when optimizing delta frames.
+      $process = new Process(['gifsicle', '--conserve-memory', '-O2', '--optimize=keep-empty', '--resize', "{$width}x{$height}", '--output', $destination, '--', $source]);
+      $process->setTimeout(NULL)->mustRun();
+      $check = @getimagesize($destination);
+      if (!$check || $check[0] !== $width || $check[1] !== $height || $check[2] !== IMAGETYPE_GIF || file_get_contents($destination, FALSE, NULL, -1) !== "\x3b") {
+        throw new \RuntimeException('The resized GIF failed verification.');
+      }
+      return;
+    }
     // Compressed file size does not predict decoded memory use. Allow room for
     // both pixel buffers and library overhead before invoking GD.
     $limit = ini_get('memory_limit') === '-1' ? 0 : \Drupal\Component\Utility\Bytes::toNumber(ini_get('memory_limit'));
@@ -101,7 +121,7 @@ final class OriginalImageResizer {
         throw new \RuntimeException('GD could not resize the image.');
       }
       $saved = match ($info['type']) {
-        IMAGETYPE_JPEG => imagejpeg($output, $destination, $jpegQuality),
+        IMAGETYPE_JPEG => $this->writeJpeg($output, $destination, $jpegQuality, $info['orientation']),
         IMAGETYPE_PNG => imagepng($output, $destination, 9),
         IMAGETYPE_WEBP => imagewebp($output, $destination),
       };
@@ -113,6 +133,41 @@ final class OriginalImageResizer {
     finally {
       imagedestroy($image);
       imagedestroy($output);
+    }
+  }
+
+  /**
+   * Retains the display orientation and the coordinate system of Drupal crops.
+   */
+  private function writeJpeg(\GdImage $image, string $path, int $quality, int $orientation): bool {
+    if ($orientation === 1) {
+      return imagejpeg($image, $path, $quality);
+    }
+
+    // GD drops EXIF. Insert a minimal APP1 segment after the JPEG signature
+    // with just the TIFF orientation entry, then copy the encoded pixel data.
+    $exif = "Exif\0\0II" . pack('vVv', 42, 8, 1) . pack('vvVvvV', 0x0112, 3, 1, $orientation, 0, 0);
+    $header = "\xff\xd8\xff\xe1" . pack('n', strlen($exif) + 2) . $exif;
+    $jpeg = fopen('php://memory', 'w+b');
+    try {
+      if (!imagejpeg($image, $jpeg, $quality) || !rewind($jpeg) || fread($jpeg, 2) !== "\xff\xd8") {
+        return FALSE;
+      }
+      $file = fopen($path, 'wb');
+      if (!$file) {
+        return FALSE;
+      }
+      try {
+        return fwrite($file, $header) === strlen($header)
+          && stream_copy_to_stream($jpeg, $file) === fstat($jpeg)['size'] - 2
+          && fflush($file);
+      }
+      finally {
+        fclose($file);
+      }
+    }
+    finally {
+      fclose($jpeg);
     }
   }
 

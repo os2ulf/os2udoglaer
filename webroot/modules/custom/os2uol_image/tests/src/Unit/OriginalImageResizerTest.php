@@ -77,12 +77,12 @@ final class OriginalImageResizerTest extends TestCase {
     self::assertSame($target, $this->resizer->dimensions($target[0], $target[1], 1920, 1920, $minimums));
   }
 
-  public function testCommandDefaultsPrefer1920OnTheLongestEdge(): void {
+  public function testCommandDefaultsPreferFullHd(): void {
     $defaults = (new \ReflectionMethod(ImageResizeCommands::class, 'resize'))->getParameters()[0]->getDefaultValue();
     self::assertSame(0, $defaults['after']);
     self::assertSame(0, $defaults['limit']);
     self::assertSame(1920, $defaults['max-width']);
-    self::assertSame(1920, $defaults['max-height']);
+    self::assertSame(1080, $defaults['max-height']);
   }
 
   public static function imageFormats(): array {
@@ -126,21 +126,34 @@ final class OriginalImageResizerTest extends TestCase {
     $this->resizer->inspect($path);
   }
 
-  public function testExifRotatedJpegIsRejected(): void {
+  #[DataProvider('jpegOrientations')]
+  public function testExifOrientationSurvivesResize(int $orientation): void {
     $jpeg = file_get_contents($this->createImage('jpg'));
-    $exif = "Exif\0\0II" . pack('vVv', 42, 8, 1) . pack('vvVvvV', 0x112, 3, 1, 6, 0, 0);
+    $exif = "Exif\0\0II" . pack('vVv', 42, 8, 1) . pack('vvVvvV', 0x112, 3, 1, $orientation, 0, 0);
     $path = $this->directory . '/oriented.jpg';
     file_put_contents($path, substr($jpeg, 0, 2) . "\xff\xe1" . pack('n', strlen($exif) + 2) . $exif . substr($jpeg, 2));
-    $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage('EXIF orientation');
-    $this->resizer->inspect($path);
+    $info = $this->resizer->inspect($path);
+    $target = $this->directory . '/resized.jpg';
+    $this->resizer->resize($path, $target, $info, 1200, 800, 95);
+    self::assertSame($orientation, $this->resizer->inspect($target)['orientation']);
+    self::assertSame([1200, 800], array_slice(getimagesize($target), 0, 2));
+  }
+
+  public static function jpegOrientations(): array {
+    return [[2], [3], [4], [5], [6], [7], [8]];
+  }
+
+  public function testLargeFileWithinDisplayBoxUsesByteTargetAndHonorsFieldMinimums(): void {
+    $bytes = 4 * OriginalImageResizer::TARGET_BYTES;
+    self::assertSame([480, 540], $this->resizer->dimensions(960, 1080, 1920, 1080, [], $bytes));
+    self::assertSame([768, 864], $this->resizer->dimensions(960, 1080, 1920, 1080, ['768x432'], $bytes));
   }
 
   public function testCorruptInputIsRejected(): void {
     $path = $this->directory . '/invalid.png';
     file_put_contents($path, 'invalid');
     $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage('Only static');
+    $this->expectExceptionMessage('Only JPEG');
     $this->resizer->inspect($path);
   }
 
