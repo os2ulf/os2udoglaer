@@ -25,7 +25,7 @@ final class ImageResizeCommands extends DrushCommands {
   #[CLI\Option(name: 'after', description: 'Only inspect file IDs greater than this ID.')]
   #[CLI\Usage(name: 'drush os2uol:image-resize --apply', description: 'Resize all qualifying images in one run.')]
   #[CLI\Usage(name: 'drush os2uol:image-resize --limit=100', description: 'Preview the first 100 image records.')]
-  public function resize(array $options = ['apply' => FALSE, 'max-width' => 1920, 'max-height' => 1920, 'limit' => 0, 'after' => 0]): int {
+  public function resize(array $options = ['apply' => FALSE, 'max-width' => 1920, 'max-height' => 1080, 'limit' => 0, 'after' => 0]): int {
     foreach (['max-width', 'max-height', 'limit', 'after'] as $key) {
       if (filter_var($options[$key], FILTER_VALIDATE_INT) === FALSE || (int) $options[$key] < (in_array($key, ['limit', 'after'], TRUE) ? 0 : 1)) {
         throw new \InvalidArgumentException("Invalid --$key value.");
@@ -54,7 +54,7 @@ final class ImageResizeCommands extends DrushCommands {
         }
         $ids = $storage->getQuery()->accessCheck(FALSE)
           ->condition('status', 1)
-          ->condition('filemime', ['image/jpeg', 'image/png', 'image/webp'], 'IN')
+          ->condition('filemime', ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], 'IN')
           ->condition('fid', $last, '>')->sort('fid')->range(0, $remaining)->execute();
         if (!$ids) {
           break;
@@ -74,17 +74,23 @@ final class ImageResizeCommands extends DrushCommands {
               throw new \RuntimeException('Missing file or unsupported symbolic link.');
             }
             $info = $resizer->inspect($path);
-            if ($info['width'] <= $maxWidth && $info['height'] <= $maxHeight) {
+            $before = filesize($path);
+            if ($before === FALSE) {
+              throw new \RuntimeException('Cannot read original file size.');
+            }
+            // Field dimensions and focal points refer to encoded pixels. For
+            // quarter-turn orientations, swap the display box into those axes.
+            [$boxWidth, $boxHeight] = $info['orientation'] >= 5 ? [$maxHeight, $maxWidth] : [$maxWidth, $maxHeight];
+            if ($info['width'] <= $boxWidth && $info['height'] <= $boxHeight && $before <= OriginalImageResizer::TARGET_BYTES) {
               continue;
             }
             $minimums = $metadata->getMinimumDimensions($file);
-            [$width, $height] = $resizer->dimensions($info['width'], $info['height'], $maxWidth, $maxHeight, $minimums);
+            [$width, $height] = $resizer->dimensions($info['width'], $info['height'], $boxWidth, $boxHeight, $minimums, $before);
             if ($width === $info['width'] && $height === $info['height']) {
               $keptForMinimums++;
               $this->io()->writeln("$fid $uri: kept at {$width}x{$height}; cannot reduce further with field minimums " . implode(', ', array_unique($minimums)) . '.');
               continue;
             }
-            $before = filesize($path);
             $this->io()->writeln("$fid $uri: {$info['width']}x{$info['height']} -> {$width}x{$height}; original $before bytes");
             if (!$apply) {
               $changed++;
@@ -95,11 +101,24 @@ final class ImageResizeCommands extends DrushCommands {
             if (!$temporary || dirname($temporary) !== dirname($path)) {
               throw new \RuntimeException('Cannot create resized output beside the original.');
             }
-            $resizer->resize($path, $temporary, $info, $width, $height, $quality);
-            clearstatcache(TRUE, $temporary);
-            $after = filesize($temporary);
-            if ($after === FALSE || $after === 0) {
-              throw new \RuntimeException('Cannot verify resized file size.');
+            while (TRUE) {
+              $resizer->resize($path, $temporary, $info, $width, $height, $quality);
+              clearstatcache(TRUE, $temporary);
+              $after = filesize($temporary);
+              if (!$after) {
+                throw new \RuntimeException('Cannot verify resized file size.');
+              }
+              if ($after <= OriginalImageResizer::TARGET_BYTES) {
+                break;
+              }
+              // Refine the estimate using measured bytes, always re-encoding
+              // the original. Field minimums can keep a result over 10 MiB.
+              [$boxWidth, $boxHeight] = $resizer->dimensions($width, $height, $width, $height, $minimums, $after);
+              $next = $resizer->dimensions($info['width'], $info['height'], $boxWidth, $boxHeight, $minimums);
+              if ($next === [$width, $height]) {
+                break;
+              }
+              [$width, $height] = $next;
             }
             if ($after >= $before) {
               $this->io()->writeln('  Skipped: resizing did not reduce file size.');
@@ -155,7 +174,7 @@ final class ImageResizeCommands extends DrushCommands {
               throw new \RuntimeException("Resize committed, but the original still occupies space at $originalLink.");
             }
             $saved += $before - $after;
-            $this->io()->writeln('  Saved ' . ($before - $after) . ' bytes.');
+            $this->io()->writeln("  {$width}x{$height}, $after bytes. Saved " . ($before - $after) . ' bytes.');
           }
           catch (\Throwable $e) {
             $errors++;

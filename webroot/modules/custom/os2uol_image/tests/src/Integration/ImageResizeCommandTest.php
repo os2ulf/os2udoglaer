@@ -20,6 +20,7 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Process\Process;
 
 /**
  * Exercises the real DDEV Drupal application with disposable transactional data.
@@ -155,17 +156,17 @@ final class ImageResizeCommandTest extends TestCase {
     [$status, $message] = $this->runCommand(['after' => (int) $this->files['landscape']->id() - 1, 'apply' => TRUE]);
     self::assertTrue($status === 0 && str_contains($message, 'resized 1'), 'Apply failed: ' . $message);
     $new = getimagesize("$this->path/landscape.png");
-    self::assertTrue($new[0] === 1920 && $new[1] === 1280, 'Incorrect replacement image dimensions.');
+    self::assertTrue($new[0] === 1620 && $new[1] === 1080, 'Incorrect replacement image dimensions.');
     self::assertSame([], glob("$this->path/.os2uol-*"), 'A completed resize must release its scratch files.');
     foreach (['node__field_image', 'node_revision__field_image'] as $table) {
       foreach ($this->database->select($table, 'i')->fields('i')->condition('field_image_target_id', $this->files['landscape']->id())->execute() as $row) {
-        self::assertTrue((int) $row->field_image_width === 1920 && (int) $row->field_image_height === 1280, 'Image metadata was not updated in ' . $table);
+        self::assertTrue((int) $row->field_image_width === 1620 && (int) $row->field_image_height === 1080, 'Image metadata was not updated in ' . $table);
         self::assertTrue($row->field_image_alt === 'Preserved alternative text', 'Alternative text changed.');
       }
     }
     foreach ($this->manager->getStorage('crop')->getTableMapping()->getAllFieldTableNames('uri') as $table) {
       foreach ($this->database->select($table, 'c')->fields('c', ['x', 'y'])->condition('uri', $this->files['landscape']->getFileUri())->execute() as $row) {
-        self::assertTrue((int) $row->x === 960 && (int) $row->y === 640, 'Historical/current focal-point coordinates were not scaled.');
+        self::assertTrue((int) $row->x === 810 && (int) $row->y === 540, 'Historical/current focal-point coordinates were not scaled.');
       }
     }
     $this->fileStorage->resetCache([$this->files['landscape']->id()]);
@@ -191,6 +192,48 @@ final class ImageResizeCommandTest extends TestCase {
     self::assertSame(0, $status);
     self::assertStringContainsString('resized 0; kept for field minimums 1;', $report);
     self::assertSame($hash, hash_file('sha256', $path));
+  }
+
+  public function testSmallAnimatedGifOverHeightLimitIsResized(): void {
+    foreach (['red' => 0xff0000, 'blue' => 0x0000ff] as $name => $color) {
+      $frame = imagecreatetruecolor(180, 1800);
+      imagefill($frame, 0, 0, $color);
+      imagegif($frame, "$this->path/$name.gif");
+    }
+    $path = "$this->path/animated.gif";
+    (new Process(['gifsicle', '--loopcount=3', '--delay=7', "$this->path/red.gif", '--delay=12', "$this->path/blue.gif", '-o', $path]))->mustRun();
+    $file = File::create(['uri' => "$this->directory/animated.gif", 'filename' => 'animated.gif', 'filemime' => 'image/gif', 'status' => 1, 'uid' => 1]);
+    $file->save();
+    self::assertLessThan(10 * 1024 * 1024, filesize($path));
+    [$status, $report] = $this->runCommand(['after' => (int) $file->id() - 1, 'apply' => TRUE]);
+    self::assertSame(0, $status);
+    self::assertStringContainsString('resized 1;', $report);
+    self::assertSame([108, 1080], array_slice(getimagesize($path), 0, 2));
+    $info = (new Process(['gifsicle', '--info', $path]))->mustRun()->getOutput();
+    foreach (['2 images', 'loop count 3', 'delay 0.07s', 'delay 0.12s'] as $expected) {
+      self::assertStringContainsString($expected, $info);
+    }
+  }
+
+  public function testLargeFileWithinDisplayBoxIsResized(): void {
+    $path = "$this->path/large.jpg";
+    imagejpeg(imagecreatetruecolor(400, 300), $path);
+    // Legal JPEG application segments make this a byte-only candidate.
+    $jpeg = file_get_contents($path);
+    $segment = "\xff\xef" . pack('n', 65535) . str_repeat('x', 65533);
+    file_put_contents($path, substr($jpeg, 0, 2) . str_repeat($segment, 176) . substr($jpeg, 2));
+    $file = File::create(['uri' => "$this->directory/large.jpg", 'filename' => 'large.jpg', 'filemime' => 'image/jpeg', 'status' => 1, 'uid' => 1]);
+    $file->save();
+    $options = ['after' => (int) $file->id() - 1];
+    [$status, $report] = $this->runCommand($options);
+    self::assertSame(0, $status);
+    self::assertStringContainsString('would resize 1;', $report);
+    self::assertSame([400, 300], array_slice(getimagesize($path), 0, 2));
+    [$status, $report] = $this->runCommand($options + ['apply' => TRUE]);
+    self::assertSame(0, $status);
+    self::assertStringContainsString('resized 1;', $report);
+    self::assertLessThan(400, getimagesize($path)[0]);
+    self::assertLessThan(10 * 1024 * 1024, filesize($path));
   }
 
   public function testFailureRestoresOriginalBytesPermissionsAndMetadata(): void {
@@ -297,7 +340,7 @@ final class ImageResizeCommandTest extends TestCase {
     $logger = new DrushLoggerManager();
     $logger->add('test', new \Psr\Log\NullLogger());
     $command->setLogger($logger);
-    $status = $command->resize($options + ['apply' => FALSE, 'max-width' => 1920, 'max-height' => 1920, 'limit' => 1, 'after' => 0]);
+    $status = $command->resize($options + ['apply' => FALSE, 'max-width' => 1920, 'max-height' => 1080, 'limit' => 1, 'after' => 0]);
     return [$status, $output->fetch()];
   }
 
