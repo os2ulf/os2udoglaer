@@ -58,26 +58,20 @@ final class OriginalImageResizer {
   }
 
   /**
-   * Calculates a bounding box, retaining aspect ratio and never upscaling.
+   * Fits the preferred box, scaling up the target to meet every field minimum.
    */
-  public function dimensions(int $width, int $height, int $maxWidth, int $maxHeight): array {
+  public function dimensions(int $width, int $height, int $maxWidth, int $maxHeight, array $minimums = []): array {
     if (min($width, $height, $maxWidth, $maxHeight) < 1) {
       throw new \InvalidArgumentException('Image dimensions must be positive.');
     }
-    $ratio = min(1, $maxWidth / $width, $maxHeight / $height);
-    return [max(1, (int) round($width * $ratio)), max(1, (int) round($height * $ratio))];
-  }
-
-  /**
-   * Refuses to reduce an original below any referencing image field's minimum.
-   */
-  public function assertMinimumDimensions(int $width, int $height, array $minimums): void {
-    foreach ($minimums as $field => $minimum) {
+    $ratio = min($maxWidth / $width, $maxHeight / $height);
+    foreach ($minimums as $minimum) {
       [$min_width, $min_height] = array_map('intval', explode('x', $minimum));
-      if ($width < $min_width || $height < $min_height) {
-        throw new \RuntimeException("Resized image {$width}x{$height} would be below the $minimum minimum for $field; original left unchanged.");
-      }
+      $ratio = max($ratio, $min_width / $width, $min_height / $height);
     }
+    // A source already at or below a required edge cannot shrink any further.
+    $ratio = min(1, $ratio);
+    return [max(1, (int) round($width * $ratio)), max(1, (int) round($height * $ratio))];
   }
 
   /**
