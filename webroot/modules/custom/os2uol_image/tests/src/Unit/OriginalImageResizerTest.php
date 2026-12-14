@@ -43,7 +43,7 @@ final class OriginalImageResizerTest extends TestCase {
       'portrait' => [4000, 6000, [1280, 1920]],
       'square' => [4000, 4000, [1920, 1920]],
       'small image is not enlarged' => [640, 480, [640, 480]],
-      'height above 1080 is retained' => [1800, 1600, [1800, 1600]],
+      'legacy original within preferred box' => [1800, 1600, [1800, 1600]],
     ];
   }
 
@@ -57,27 +57,27 @@ final class OriginalImageResizerTest extends TestCase {
     $this->resizer->dimensions(0, 4000, 1920, 1920);
   }
 
-  public function testMinimumDimensionsAreAcceptedForAllReferences(): void {
-    $this->resizer->assertMinimumDimensions(1920, 1080, ['hero' => '1920x1080', 'course' => '1584x700']);
-    $this->resizer->assertMinimumDimensions(1920, 1440, ['hero' => '1920x1080']);
-    $this->addToAssertionCount(2);
-  }
-
-  public static function belowMinimumCases(): array {
+  public static function fieldMinimumCases(): array {
     return [
-      'portrait too narrow' => [1280, 1920, '1920x1080'],
-      'panorama too short' => [1920, 640, '1584x700'],
+      'staging course poster' => [9921, 14031, ['1584x700'], [1584, 2240]],
+      'staging internship banner' => [16667, 5333, ['1584x700'], [2188, 700]],
+      'staging course portrait' => [4573, 5844, ['1584x700'], [1584, 2024]],
+      'target meets both minimums' => [4000, 3000, ['1920x1080', '1584x700'], [1920, 1440]],
+      'different fields constrain different axes' => [5000, 1000, ['1920x200', '500x700'], [3500, 700]],
+      'source already below required height' => [4000, 600, ['1584x700'], [4000, 600]],
+      'one pixel wide, unrestricted' => [1, 10000, [], [1, 1920]],
+      'one pixel high, unrestricted' => [10000, 1, [], [1920, 1]],
     ];
   }
 
-  #[DataProvider('belowMinimumCases')]
-  public function testBelowMinimumDimensionsAreRejected(int $width, int $height, string $minimum): void {
-    $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage("below the $minimum minimum");
-    $this->resizer->assertMinimumDimensions($width, $height, ['field' => $minimum]);
+  #[DataProvider('fieldMinimumCases')]
+  public function testMinimumAwareTargetIsStableOnRerun(int $width, int $height, array $minimums, array $expected): void {
+    $target = $this->resizer->dimensions($width, $height, 1920, 1920, $minimums);
+    self::assertSame($expected, $target);
+    self::assertSame($target, $this->resizer->dimensions($target[0], $target[1], 1920, 1920, $minimums));
   }
 
-  public function testCommandDefaultsScanAllImagesAtTheUploadBoundingBox(): void {
+  public function testCommandDefaultsPrefer1920OnTheLongestEdge(): void {
     $defaults = (new \ReflectionMethod(ImageResizeCommands::class, 'resize'))->getParameters()[0]->getDefaultValue();
     self::assertSame(0, $defaults['after']);
     self::assertSame(0, $defaults['limit']);

@@ -19,8 +19,8 @@ final class ImageResizeCommands extends DrushCommands {
    */
   #[CLI\Command(name: 'os2uol:image-resize')]
   #[CLI\Option(name: 'apply', description: 'Replace originals. Omit for a read-only preview.')]
-  #[CLI\Option(name: 'max-width', description: 'Maximum width in pixels.')]
-  #[CLI\Option(name: 'max-height', description: 'Maximum height in pixels.')]
+  #[CLI\Option(name: 'max-width', description: 'Preferred maximum width in pixels. Image field minimums take precedence.')]
+  #[CLI\Option(name: 'max-height', description: 'Preferred maximum height in pixels. Image field minimums take precedence.')]
   #[CLI\Option(name: 'limit', description: 'Maximum file records to inspect (0 = all).')]
   #[CLI\Option(name: 'after', description: 'Only inspect file IDs greater than this ID.')]
   #[CLI\Usage(name: 'drush os2uol:image-resize --apply', description: 'Resize all qualifying images in one run.')]
@@ -40,9 +40,12 @@ final class ImageResizeCommands extends DrushCommands {
     $metadata = new ImageMetadataUpdater();
     $last = (int) $options['after'];
     $count = $changed = $errors = $saved = 0;
+    $keptForMinimums = 0;
+    $maxWidth = (int) $options['max-width'];
+    $maxHeight = (int) $options['max-height'];
     $apply = (bool) $options['apply'];
     $quality = (int) \Drupal::config('system.image.gd')->get('jpeg_quality');
-    $this->io()->note(($apply ? 'APPLY' : 'PREVIEW: no files will change') . "; bounding box {$options['max-width']}x{$options['max-height']}; JPEG quality $quality (unchanged).");
+    $this->io()->note(($apply ? 'APPLY' : 'PREVIEW: no files will change') . "; preferred box {$maxWidth}x{$maxHeight}; JPEG quality $quality (unchanged).");
     try {
       do {
         $remaining = $options['limit'] ? min(50, (int) $options['limit'] - $count) : 50;
@@ -71,11 +74,16 @@ final class ImageResizeCommands extends DrushCommands {
               throw new \RuntimeException('Missing file or unsupported symbolic link.');
             }
             $info = $resizer->inspect($path);
-            [$width, $height] = $resizer->dimensions($info['width'], $info['height'], (int) $options['max-width'], (int) $options['max-height']);
-            if ($width === $info['width'] && $height === $info['height']) {
+            if ($info['width'] <= $maxWidth && $info['height'] <= $maxHeight) {
               continue;
             }
-            $resizer->assertMinimumDimensions($width, $height, $metadata->getMinimumDimensions($file));
+            $minimums = $metadata->getMinimumDimensions($file);
+            [$width, $height] = $resizer->dimensions($info['width'], $info['height'], $maxWidth, $maxHeight, $minimums);
+            if ($width === $info['width'] && $height === $info['height']) {
+              $keptForMinimums++;
+              $this->io()->writeln("$fid $uri: kept at {$width}x{$height}; cannot reduce further with field minimums " . implode(', ', array_unique($minimums)) . '.');
+              continue;
+            }
             $before = filesize($path);
             $this->io()->writeln("$fid $uri: {$info['width']}x{$info['height']} -> {$width}x{$height}; original $before bytes");
             if (!$apply) {
@@ -165,7 +173,7 @@ final class ImageResizeCommands extends DrushCommands {
     finally {
       $lock->release('os2uol_image.resize');
     }
-    $summary = "Inspected $count; " . ($apply ? 'resized' : 'would resize') . " $changed; skipped/errors $errors; saved $saved bytes.";
+    $summary = "Inspected $count; " . ($apply ? 'resized' : 'would resize') . " $changed; kept for field minimums $keptForMinimums; skipped/errors $errors; saved $saved bytes.";
     if ($options['limit'] && $count) {
       $summary .= " Last file ID: $last.";
     }

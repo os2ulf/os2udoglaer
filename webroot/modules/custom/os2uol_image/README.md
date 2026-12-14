@@ -1,13 +1,11 @@
 # Image storage limits and cleanup
 
-Image fields resize new uploads proportionally to fit **1920 × 1920** pixels,
-limiting the longest edge to 1920 without cropping landscape, portrait or square images.
-The educator image field retains its smaller **1584 × 700** limit. Small images
-are not enlarged. Existing field minimum dimensions are retained to protect
-images used in larger components. Drupal checks those minimums after resizing.
-For example, a 4000 × 3000 photo becomes 1920 × 1440 and passes a 1920 × 1080
-minimum; a portrait that becomes 1280 × 1920 does not pass that minimum. Fields
-without minimum dimensions still accept smaller and portrait images.
+Image fields resize new uploads proportionally to fit **1920 × 1080** pixels.
+The educator image field retains its smaller **1584 × 700** limit. Drupal
+checks each field's existing minimum dimensions after resizing. For a hero
+field with a 1920 × 1080 minimum, a 3200 × 1800 image fits at 1920 × 1080.
+A 4000 × 3000 photo becomes 1440 × 1080 and falls below the required width.
+Fields without a minimum can accept square and portrait images up to 1080 px tall.
 
 Image fields accept uploads up to **10 MB**, with the existing **8 MB** limits
 retained on user images and logos. Oversized uploads are rejected; the upload
@@ -47,9 +45,8 @@ The command reads up to 50 records at a time and advances automatically until it
 has inspected all matching records. It prints the totals at the end. For an
 optional local preview, run `ddev drush os2uol:image-resize --limit=100`.
 
-The command defaults to
-the same **1920 × 1920** bounding box as uploads. Use `--max-width` and
-`--max-height` to override those defaults for a particular run. A preview reports
+For existing originals the command prefers a **1920 px longest edge**.
+Use `--max-width` and `--max-height` to change the preferred box. A preview reports
 candidate dimensions and original bytes; exact savings are reported on apply.
 Run during a quiet period, avoiding concurrent file replacement/content edits.
 
@@ -58,11 +55,12 @@ The command:
 - Handles static JPEG, PNG and WebP files, preserving format and transparency.
 - Only processes images exceeding the requested dimensions; rerunning with the
   same bounds does not repeatedly recompress successful images.
-- Checks minimum dimensions on every image field using the original, including
-  historical revisions. If resizing would break any minimum, both preview and
-  apply report the reason and leave that file unchanged. These images need
-  individual review or replacement; the command never stretches or crops them
-  to force them under the cap.
+- Checks minimum dimensions on every referencing image field, including
+  historical revisions. If the preferred size is too small, the command scales
+  proportionally to satisfy the strictest width and height requirements. For
+  example, a 16667 × 5333 banner with a 1584 × 700 field minimum becomes
+  2188 × 700. If an oversized original is already at or below a required edge,
+  the command keeps it at its current size and reports the field minimums.
 - Replaces an original only if the verified output is smaller in bytes. Files
   that would grow are reported and left unchanged, even if oversized in pixels.
 - Retains file IDs, URIs, references and access settings.
