@@ -45,16 +45,19 @@ The command reads up to 50 records at a time and advances automatically until it
 has inspected all matching records. It prints the totals at the end. For an
 optional local preview, run `ddev drush os2uol:image-resize --limit=100`.
 
-For existing originals the command prefers a **1920 px longest edge**.
-Use `--max-width` and `--max-height` to change the preferred box. A preview reports
-candidate dimensions and original bytes; exact savings are reported on apply.
+For existing originals the command selects files **wider than 1920 px, taller
+than 1080 px, or larger than 10 MiB**. Use `--max-width` and `--max-height`
+to change the preferred display box. Preview reports the initial target and
+original byte count. Apply uses the encoded size to refine the dimensions
+until the output fits the byte target or reaches a field minimum.
 Run during a quiet period, avoiding concurrent file replacement/content edits.
 
 The command:
 
-- Handles static JPEG, PNG and WebP files, preserving format and transparency.
-- Only processes images exceeding the requested dimensions; rerunning with the
-  same bounds does not repeatedly recompress successful images.
+- Handles JPEG, static PNG/WebP, and static or animated GIF. GIF processing uses
+  `gifsicle` to preserve animation frames, timings, looping and transparency.
+  JPEG processing retains the EXIF display orientation. Reported pixel sizes
+  and Drupal field and crop coordinates use the encoded axes.
 - Checks minimum dimensions on every referencing image field, including
   historical revisions. If the preferred size is too small, the command scales
   proportionally to satisfy the strictest width and height requirements. For
@@ -71,10 +74,9 @@ The command:
 - Uses one-image-at-a-time processing and checks PHP memory before decoding.
   A compressed 60 MB file may require far more memory to decode. Skipped images
   can be retried separately with a higher CLI PHP memory limit.
-- Leaves GIF, SVG, animated PNG/WebP, non-images, corrupt/missing files and
-  JPEGs with EXIF rotation unchanged. Normalise EXIF orientation separately
-  before retrying those JPEGs. JPEG processing requires GD and the PHP EXIF
-  extension. Skips/errors are printed and produce exit status 1.
+- Leaves SVG, animated PNG/WebP, non-images and corrupt/missing files unchanged.
+  JPEG processing requires GD and the PHP EXIF extension. Processing errors
+  are printed and produce exit status 1.
 
 Allow free space on the uploads mount for one encoded output at a time. The
 command writes it beside the original and verifies it before replacement. During
@@ -104,7 +106,7 @@ ddev exec vendor/bin/phpunit -c webroot/modules/custom/os2uol_image/phpunit.xml.
 ```
 
 The unit suite checks actual JPEG/PNG/WebP processing, unchanged JPEG quality,
-transparency, aspect ratios, minimum-size protection, animation/orientation skips,
+transparency, aspect ratios, minimum-size protection, EXIF orientation,
 memory checks, upload/display configuration, generated style bounds and
 responsive-style dependencies. It does not boot Drupal or access the database.
 
